@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "random · Authenticated Tab Delegation",
+  "version": "1.0.0",
+  "description": "Attach delegated tabs to an existing authenticated browser profile inside a dedicated color-coded tab group with active border glow and automatic pause on password, OTP, or CAPTCHA inputs.",
+  "permissions": ["tabs", "tabGroups", "activeTab", "scripting"],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

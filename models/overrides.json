@@ -1,0 +1,5 @@
+{
+  "$comment": "Model overrides for providers whose models are auto-detected (tools/models.mjs). The server's own list decides which models exist; an entry here only adds a friendly name, corrects limits or capabilities, or hides a model (\"hidden\": true). Per-machine private providers and overrides can also be placed in ~/.random/opencode-private.json.",
+  "gateway": {},
+  "local": {}
+}

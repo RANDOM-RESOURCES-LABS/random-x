@@ -1,0 +1,8 @@
+{
+  "name": "eg-harness-plugin",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "index.ts",
+  "description": "RANDOM-X OpenCode V2 harness plugin: AST symbol query, artifacts, verifiable goals, verification gate, read-only DB inspect, and spatial HITL annotation primitives."
+}

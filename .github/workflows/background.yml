@@ -1,0 +1,57 @@
+# Background agents: GitHub Actions overflow worker.
+#
+# When a dedicated worker host is busy or offline, a queued background task can be dispatched
+# here as a headless `opencode run` on a self-hosted runner labelled
+# `self-hosted, linux, x64, random-worker`.
+name: background agents (overflow)
+
+on:
+  workflow_dispatch:
+    inputs:
+      directory:
+        description: "Workspace folder on the worker to run in"
+        required: true
+        type: string
+      prompt:
+        description: "What the background agent should do"
+        required: true
+        type: string
+      agent:
+        description: "Agent id (default auto)"
+        required: false
+        type: string
+      model:
+        description: "providerID/modelID (default engine default)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    name: background agent worker
+    runs-on: [self-hosted, linux, x64, random-worker]
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install OpenCode CLI
+        run: npm install -g "@opencode/cli@2.5.1" --no-audit --no-fund
+      - name: Run the background agent
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          cd "${{ inputs.directory }}"
+          if [ -n "${{ inputs.agent }}" ]; then
+            opencode run --agent "${{ inputs.agent }}" "${{ inputs.prompt }}"
+          else
+            opencode run "${{ inputs.prompt }}"
+          fi

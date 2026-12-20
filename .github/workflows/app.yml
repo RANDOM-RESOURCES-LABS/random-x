@@ -1,0 +1,204 @@
+# RANDOM X app (app/): checks on every change to it; installers for macOS, Windows and Linux when a tag app-v* is
+# pushed (macOS costs 10x minutes, so it only runs for releases, as the rest of this repo's CI: D6).
+name: app
+
+on:
+  push:
+    branches: [main]
+    paths: ["app/**", ".github/workflows/app.yml"]
+    tags: ["app-v*"]
+  pull_request:
+    paths: ["app/**", ".github/workflows/app.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  LINUX_DEPS: >-
+    libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev
+    librsvg2-dev patchelf
+
+jobs:
+  web:
+    name: web UI (lint, format, types, tests, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Release & bundle parity check
+        run: node ../tools/release-check.mjs
+
+  desktop-windows:
+    name: desktop shell (Windows Rust check)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+      - name: Rust check on Windows
+        working-directory: app/src-tauri
+        run: cargo check --all-targets
+
+  desktop:
+    name: desktop shell (Rust checks, Linux build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Free disk space (preinstalled SDKs this job never uses)
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
+      - name: System libraries for the window
+        run: sudo apt-get update && sudo apt-get install -y $LINUX_DEPS
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+      - run: npm ci --no-audit --no-fund
+      - name: Rust format, lint, tests
+        working-directory: app/src-tauri
+        run: cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
+      - name: Build the app (no installer)
+        # Debug build: reuses what the tests compiled; a second (release) tree ran the runner out of disk.
+        run: npx tauri build --no-bundle --debug
+
+  release:
+    name: installers (${{ matrix.name }})
+    if: startsWith(github.ref, 'refs/tags/app-v')
+    needs: [web, desktop]
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS (Apple silicon + Intel)
+            os: macos-latest
+            args: --target universal-apple-darwin
+            rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
+          - name: Windows x64
+            os: windows-latest
+            args: ""
+            rust_targets: ""
+          - name: Windows ARM64
+            os: windows-latest
+            args: --target aarch64-pc-windows-msvc --bundles nsis
+            rust_targets: aarch64-pc-windows-msvc
+          - name: Linux x64
+            # The oldest supported Ubuntu, so the .deb, .rpm and AppImage run on older distributions too.
+            os: ubuntu-22.04
+            args: ""
+            rust_targets: ""
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Free disk space (Linux)
+        if: runner.os == 'Linux'
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - name: System libraries for the window
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y $LINUX_DEPS
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_targets }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+      - name: Install app dependencies
+        working-directory: app
+        run: npm ci --no-audit --no-fund
+      - name: Version matches the tag
+        shell: bash
+        working-directory: app
+        run: |
+          tag="${GITHUB_REF_NAME#app-v}"
+          for v in "$(node -p 'require("./package.json").version')" \
+                   "$(node -p 'require("./src-tauri/tauri.conf.json").version')" \
+                   "$(grep -m1 '^version' src-tauri/Cargo.toml | cut -d'"' -f2)"; do
+            [ "$v" = "$tag" ] || { echo "Version $v does not match tag $GITHUB_REF_NAME"; exit 1; }
+          done
+      - name: Release notes
+        id: notes
+        shell: bash
+        run: |
+          f="docs/releases/${GITHUB_REF_NAME}.md"
+          [ -f "$f" ] || { echo "Add $f first"; exit 1; }
+          { echo "body<<__NOTES__"; cat "$f"; echo "__NOTES__"; } >> "$GITHUB_OUTPUT"
+      - name: Drop signing secrets that are not set
+        shell: bash
+        run: |
+          for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD; do
+            [ -n "${!v:-}" ] && echo "$v<<__V__" >> "$GITHUB_ENV" && printf '%s\n' "${!v}" >> "$GITHUB_ENV" && echo "__V__" >> "$GITHUB_ENV"
+          done
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      - name: Build installers and attach them to the release (with latest.json for in-app updates)
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          projectPath: app
+          tagName: ${{ github.ref_name }}
+          releaseName: random __VERSION__
+          releaseBody: ${{ steps.notes.outputs.body }}
+          # A draft takes files from every build; `publish` releases it once all are in. (A published release is
+          # immutable on this repository: the slowest build, macOS, could not add its files to 0.3.3.)
+          releaseDraft: true
+          prerelease: false
+          updaterJsonPreferNsis: true
+          retryAttempts: 1
+          args: ${{ matrix.args }}
+
+  publish:
+    name: publish the release
+    if: startsWith(github.ref, 'refs/tags/app-v')
+    needs: [release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the draft with every installer attached
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest

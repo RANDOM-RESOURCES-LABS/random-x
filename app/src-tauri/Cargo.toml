@@ -1,0 +1,63 @@
+[package]
+name = "random-x"
+version = "0.3.7"
+description = "RANDOM X: the owner's agent workbench on the OpenCode engine"
+authors = ["RANDOM RESOURCES LABS"]
+license = "UNLICENSED"
+publish = false
+edition = "2024"
+
+[lib]
+name = "random_x_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# `unstable`: child webviews (the browser panel shows real sites inside the window, not in a frame).
+tauri = { version = "2", features = ["unstable"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+keyring = "4.2"
+tauri-plugin-http = "2"
+tauri-plugin-notification = "2"
+# One copy of the app at a time (two would share and overwrite the same sessions and settings).
+tauri-plugin-single-instance = "2"
+tokio = { version = "1", features = ["sync", "time", "rt-multi-thread", "macros", "process", "io-util", "net"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+uuid = { version = "1", features = ["v4"] }
+portable-pty = "0.9"
+regex = "1"
+# Line diffs for a chat's changes in folders git does not track (from the roll-back snapshots).
+similar = "2"
+base64 = "0.22"
+# Native Claude provider (official SDK). Its own rustls setup (aws-lc, post-quantum key exchange); the ring-only
+# provider is deprecated in rustls 0.23.48. aws-lc builds with the C compiler (on the owner's Mac: CC=/usr/bin/cc).
+anthropic = { version = "0.2.0", default-features = false, features = ["rustls"] }
+# Remote control (phone over Tailscale): a small HTTP server, its live event stream, the Tailscale address,
+# and hashed device tokens.
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "query", "form"] }
+futures-util = { version = "0.3", default-features = false, features = ["std", "sink"] }
+if-addrs = "0.13"
+sha2 = "0.10"
+# Computer use: the agent moves the mouse and types on this computer (asks first; macOS needs Accessibility).
+enigo = "0.6"
+# The agent's `look` tool drives a headless Chrome/Edge/Chromium over the DevTools protocol (a local WebSocket).
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect"] }
+
+[dev-dependencies]
+# Same URL matcher the HTTP plugin uses, to prove the capability lets engine addresses through.
+urlpattern = "0.6"
+
+url = "2"
+
+
+# Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+# Keep function names (not the debug info): crash reports then say where it failed.
+strip = "debuginfo"

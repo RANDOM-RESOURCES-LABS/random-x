@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "design_shots tool for OpenCode: phone/tablet/desktop screenshots plus layout checks (owner's design setup)",
+  "dependencies": {
+    "playwright-core": "1.65.2"
+  }
+}

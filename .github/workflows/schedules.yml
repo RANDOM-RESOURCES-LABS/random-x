@@ -1,0 +1,59 @@
+# Scheduled agent tasks exported to `.random/schedules.json` (dispatched on a self-hosted worker).
+name: schedules
+
+on:
+  workflow_dispatch:
+    inputs:
+      directory:
+        description: "Folder to run the scheduled task in"
+        required: true
+        type: string
+      prompt:
+        description: "What the scheduled agent should do"
+        required: true
+        type: string
+      agent:
+        description: "Agent id (default auto)"
+        required: false
+        type: string
+      model:
+        description: "providerID/modelID (default engine default)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    name: scheduled agent task
+    runs-on: [self-hosted, linux, x64, random-worker]
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install OpenCode CLI
+        run: npm install -g "@opencode/cli@2.5.1" --no-audit --no-fund
+      - name: Read scheduled tasks
+        id: tasks
+        run: |
+          if [ -f .random/schedules.json ]; then
+            echo "tasks=$(cat .random/schedules.json)" >> "$GITHUB_OUTPUT"
+          else
+            echo "tasks=[]" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Run scheduled task
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          if [ -n "${{ inputs.directory }}" ]; then
+            cd "${{ inputs.directory }}"
+            opencode run --agent "${{ inputs.agent || 'auto' }}" "${{ inputs.prompt }}"
+          fi

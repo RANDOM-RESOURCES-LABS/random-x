@@ -1,0 +1,9 @@
+# Fake keys in tests of the secret guards (memory, chat masking, mock provider): they must look like keys.
+app/src/engine/memory.test.ts:generic-api-key:60
+app/src-tauri/src/native_engine/memory_guard.rs:aws-access-token:39
+app/src-tauri/src/native_engine/memory_guard.rs:generic-api-key:36
+app/src-tauri/src/native_engine/loop_runner/tests.rs:generic-api-key:806
+app/src-tauri/src/native_engine/anthropic/tests.rs:generic-api-key:213
+app/src/ui/secretText.test.ts:generic-api-key:14
+# Not a secret: the updater's public signing key.
+app/src-tauri/tauri.conf.json:generic-api-key:47

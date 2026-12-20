@@ -1,0 +1,44 @@
+# Background worker for random.
+#
+# Runs `opencode serve` so the random desktop app can connect through its Machines screen
+# and run background sessions that keep working when your laptop sleeps.
+#
+# Build & start on your Linux worker host:
+#   cd docker/worker
+#   docker compose up -d
+#
+# Secrets (never in this repo): set them on the worker host in .env before starting:
+#   OPENAI_API_KEY          # API key for your configured model provider or gateway
+#   RANDOM_ENGINE_PASSWORD  # password clients use to reach opencode serve
+#
+# Connect from random -> Settings -> Machines (for example worker.local:4096 or a VPN address,
+# with the password stored in the system keychain).
+
+services:
+  opencode-serve:
+    image: node:22-bookworm-slim
+    container_name: random-worker
+    mem_limit: 3g
+    cpus: "1.5"
+    restart: unless-stopped
+    environment:
+      - OPENCODE_PORT=4096
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - RANDOM_ENGINE_PASSWORD=${RANDOM_ENGINE_PASSWORD}
+    working_dir: /workspace
+    volumes:
+      - random-worker-data:/workspace/.random:z
+    command: >
+      sh -c "
+        npm install -g @opencode/cli@2.5.1 --no-audit --no-fund &&
+        opencode serve --service --port 4096 --password \"$RANDOM_ENGINE_PASSWORD\"
+      "
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:4096/api/info"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  random-worker-data:

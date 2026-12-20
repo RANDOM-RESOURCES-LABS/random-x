@@ -1,0 +1,4 @@
+{
+  "about": "OpenCode issues we reported or depend on. The daily upstream check opens an issue here when one closes, so the workaround can come out. Add: {\"number\": 1234, \"title\": \"...\", \"workaround\": \"what we do meanwhile, and where\"}.",
+  "issues": []
+}

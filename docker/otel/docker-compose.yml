@@ -1,0 +1,23 @@
+# Trace viewer for RANDOM's native engine (Settings -> Engine & safety -> Send traces to a collector).
+# The engine sends OTLP/HTTP JSON to <address>/v1/traces; set the address to http://localhost:4318
+# (or http://<host>:4318 when this runs on another machine on the LAN/Tailscale).
+#   docker compose -p random-otel up -d      then open http://localhost:16686 (Jaeger UI)
+# Ports stay on the private network; never expose them to the internet.
+name: random-otel
+services:
+  collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./collector.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "4318:4318" # OTLP/HTTP in (from the app)
+    mem_limit: 256m
+    restart: unless-stopped
+    depends_on: [jaeger]
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    ports:
+      - "16686:16686" # trace UI
+    mem_limit: 512m
+    restart: unless-stopped

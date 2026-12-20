@@ -1,0 +1,188 @@
+{
+  "version": 1,
+  "roles": [
+    {
+      "id": "auto",
+      "name": "Auto",
+      "description": "Autonomous builder that plans, edits, runs verification gates, and escalates destructive actions for approval.",
+      "visibility": "user",
+      "mode": "primary",
+      "allowedTools": ["read", "edit", "write", "shell", "grep", "glob", "webfetch", "symbol_context_query", "artifact_write", "artifact_patch", "goal_define", "goal_step_evidence", "verify_gate_run", "highlight_region", "point_to_coordinate"],
+      "deniedTools": ["github_*"],
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "allow" },
+        { "action": "shell", "resource": "*", "effect": "allow" },
+        { "action": "shell", "resource": "git push*", "effect": "ask" },
+        { "action": "shell", "resource": "git reset --hard*", "effect": "ask" },
+        { "action": "shell", "resource": "rm -rf*", "effect": "ask" },
+        { "action": "shell", "resource": "sudo *", "effect": "ask" },
+        { "action": "shell", "resource": "ssh *", "effect": "ask" },
+        { "action": "shell", "resource": "docker system prune*", "effect": "deny" }
+      ],
+      "modelDefault": "",
+      "effortDefault": "medium",
+      "escalationPaths": [
+        { "trigger": "ui_surface_change", "target": "designer", "mode": "delegate" },
+        { "trigger": "pre_completion_gate", "target": "reviewer", "mode": "delegate" },
+        { "trigger": "destructive_or_auth", "target": "user:inbox", "mode": "approve" }
+      ],
+      "tokenScopes": ["fs:read", "fs:write", "shell:safe", "shell:exec", "browser:cdp", "db:readonly", "hitl:annotate", "proxy:llm", "git:write"]
+    },
+    {
+      "id": "build",
+      "name": "Build",
+      "description": "Interactive builder that edits files and asks before non-readonly shell commands.",
+      "visibility": "user",
+      "mode": "primary",
+      "allowedTools": ["read", "edit", "write", "shell", "grep", "glob", "webfetch", "symbol_context_query", "artifact_write", "artifact_patch", "goal_define", "goal_step_evidence", "verify_gate_run"],
+      "deniedTools": ["github_*"],
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "allow" },
+        { "action": "shell", "resource": "*", "effect": "ask" },
+        { "action": "shell", "resource": "git status*", "effect": "allow" },
+        { "action": "shell", "resource": "git diff*", "effect": "allow" }
+      ],
+      "modelDefault": "",
+      "effortDefault": "medium",
+      "escalationPaths": [
+        { "trigger": "ui_surface_change", "target": "designer", "mode": "delegate" },
+        { "trigger": "pre_completion_gate", "target": "reviewer", "mode": "delegate" }
+      ],
+      "tokenScopes": ["fs:read", "fs:write", "shell:safe", "browser:cdp", "db:readonly", "proxy:llm"]
+    },
+    {
+      "id": "plan",
+      "name": "Plan",
+      "description": "Read-only architect that audits code, reads status/plans, and writes concrete phased specifications.",
+      "visibility": "user",
+      "mode": "primary",
+      "allowedTools": ["read", "grep", "glob", "webfetch", "symbol_context_query", "goal_define"],
+      "deniedTools": ["edit", "write", "github_*"],
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "shell", "resource": "*", "effect": "ask" },
+        { "action": "shell", "resource": "git status*", "effect": "allow" },
+        { "action": "shell", "resource": "git diff*", "effect": "allow" },
+        { "action": "shell", "resource": "git log*", "effect": "allow" }
+      ],
+      "modelDefault": "",
+      "effortDefault": "high",
+      "escalationPaths": [
+        { "trigger": "plan_approved", "target": "auto", "mode": "delegate" }
+      ],
+      "tokenScopes": ["fs:read", "shell:safe", "db:readonly", "proxy:llm"]
+    },
+    {
+      "id": "designer",
+      "name": "Designer",
+      "description": "UI specialist that builds screens, captures multi-viewport screenshots, and iterates with visual critique.",
+      "visibility": "helper",
+      "mode": "subagent",
+      "allowedTools": ["read", "edit", "write", "shell", "design_shots", "artifact_write", "artifact_patch", "highlight_region", "point_to_coordinate"],
+      "deniedTools": ["github_*"],
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "allow" },
+        { "action": "shell", "resource": "*", "effect": "ask" },
+        { "action": "shell", "resource": "npm run dev*", "effect": "allow" }
+      ],
+      "modelDefault": "",
+      "effortDefault": "medium",
+      "escalationPaths": [
+        { "trigger": "visual_critique_round", "target": "design-critic", "mode": "delegate" }
+      ],
+      "tokenScopes": ["fs:read", "fs:write", "shell:safe", "browser:cdp", "hitl:annotate", "proxy:llm"]
+    },
+    {
+      "id": "planner",
+      "name": "Planner & Architect",
+      "description": "Orchestrator role: designs architecture, orders multi-file steps, and defines verifiable invariants.",
+      "visibility": "orchestrator",
+      "mode": "subagent",
+      "allowedTools": ["read", "grep", "glob", "symbol_context_query", "goal_define", "webfetch"],
+      "deniedTools": ["edit", "write"],
+      "permissions": [{ "action": "edit", "resource": "*", "effect": "deny" }],
+      "modelDefault": "",
+      "effortDefault": "high",
+      "escalationPaths": [{ "trigger": "plan_ready", "target": "builder", "mode": "delegate" }],
+      "tokenScopes": ["fs:read", "shell:safe", "db:readonly", "proxy:llm"],
+      "instructions": "Design architecture, break multi-file tasks into ordered verifiable steps, and verify invariants before editing."
+    },
+    {
+      "id": "builder",
+      "name": "Builder (Multi-file)",
+      "description": "Orchestrator role: implements clean, well-typed multi-file edits and runs build/test verification.",
+      "visibility": "orchestrator",
+      "mode": "subagent",
+      "allowedTools": ["read", "edit", "write", "shell", "grep", "glob", "symbol_context_query", "artifact_write", "artifact_patch", "goal_step_evidence"],
+      "deniedTools": ["github_*"],
+      "permissions": [{ "action": "edit", "resource": "*", "effect": "allow" }],
+      "modelDefault": "",
+      "effortDefault": "medium",
+      "escalationPaths": [{ "trigger": "implementation_done", "target": "reviewer", "mode": "delegate" }],
+      "tokenScopes": ["fs:read", "fs:write", "shell:safe", "shell:exec", "browser:cdp", "proxy:llm"],
+      "instructions": "Implement clean, minimal, well-typed changes across files following existing repo patterns."
+    },
+    {
+      "id": "reviewer",
+      "name": "Reviewer & Security",
+      "description": "Read-only auditor for correctness, security vulnerabilities, race conditions, and test coverage.",
+      "visibility": "orchestrator",
+      "mode": "subagent",
+      "allowedTools": ["read", "grep", "glob", "symbol_context_query", "verify_gate_run", "db_inspect_readonly"],
+      "deniedTools": ["edit", "write"],
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "shell", "resource": "*", "effect": "deny" },
+        { "action": "shell", "resource": "git diff*", "effect": "allow" },
+        { "action": "shell", "resource": "git status*", "effect": "allow" }
+      ],
+      "modelDefault": "",
+      "effortDefault": "high",
+      "escalationPaths": [{ "trigger": "blocking_finding", "target": "builder", "mode": "delegate" }],
+      "tokenScopes": ["fs:read", "shell:safe", "db:readonly", "proxy:llm"],
+      "instructions": "Audit diffs for bugs, edge cases, security vulnerabilities, race conditions, and missing test coverage."
+    },
+    {
+      "id": "design-critic",
+      "name": "Design Critic",
+      "description": "Internal independent visual reviewer judging screenshots only.",
+      "visibility": "internal",
+      "mode": "subagent",
+      "allowedTools": ["read", "design_shots"],
+      "deniedTools": ["edit", "write", "shell"],
+      "permissions": [{ "action": "edit", "resource": "*", "effect": "deny" }],
+      "modelDefault": "",
+      "effortDefault": "low",
+      "escalationPaths": [{ "trigger": "breaks_found", "target": "designer", "mode": "delegate" }],
+      "tokenScopes": ["fs:read", "browser:cdp", "proxy:llm"]
+    },
+    {
+      "id": "github",
+      "name": "GitHub Helper",
+      "description": "Internal helper for GitHub issues, PRs, and Actions via the GitHub connector.",
+      "visibility": "internal",
+      "mode": "subagent",
+      "allowedTools": ["github_*", "read"],
+      "deniedTools": ["edit", "write", "shell"],
+      "permissions": [{ "action": "edit", "resource": "*", "effect": "deny" }],
+      "modelDefault": "",
+      "effortDefault": "low",
+      "escalationPaths": [{ "trigger": "github_write", "target": "user:inbox", "mode": "approve" }],
+      "tokenScopes": ["fs:read", "proxy:llm"]
+    },
+    {
+      "id": "title",
+      "name": "Session Title Generator",
+      "description": "Internal fast helper generating concise session titles.",
+      "visibility": "internal",
+      "mode": "subagent",
+      "allowedTools": [],
+      "deniedTools": ["*"],
+      "permissions": [{ "action": "edit", "resource": "*", "effect": "deny" }],
+      "modelDefault": "",
+      "effortDefault": "minimal",
+      "escalationPaths": [],
+      "tokenScopes": ["proxy:llm"]
+    }
+  ]
+}

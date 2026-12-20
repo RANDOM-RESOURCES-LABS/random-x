@@ -1,0 +1,29 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "What the main window may use: core window and app APIs, system notifications, the Dock badge and bounce, and web requests to OpenCode engines (on this computer or machines the person adds).",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "notification:default",
+    "core:window:allow-set-badge-count",
+    "core:window:allow-request-user-attention",
+    {
+      "identifier": "http:default",
+      "allow": [
+        {
+          "url": "http://*:*"
+        },
+        {
+          "url": "https://*:*"
+        },
+        {
+          "url": "http://*"
+        },
+        {
+          "url": "https://*"
+        }
+      ]
+    }
+  ]
+}

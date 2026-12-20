@@ -1,0 +1,32 @@
+{
+  // GitHub Codespaces / Dev Containers: the same setup as the owner's Mac. Keys come from Codespaces secrets
+  // (Settings → Codespaces → Secrets), never from the repo. Network rules: gateway/gateway.json (shared).
+  "name": "RANDOM-X",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "22" },
+    "ghcr.io/devcontainers/features/rust:1": { "version": "stable", "profile": "default" },
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {},
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  "secrets": {
+    "GITHUB_PAT": {
+      "description": "GitHub token for the GitHub MCP connector (scopes: repo, workflow, read:org, read:user)."
+    },
+    "DEEPSEEK_API_KEY": {
+      "description": "DeepSeek key, if you use DeepSeek models (stored with set-key on first start)."
+    }
+  },
+  "hostRequirements": { "cpus": 4, "memory": "8gb" },
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "forwardPorts": [1420, 16686],
+  "portsAttributes": {
+    "1420": { "label": "RANDOM app (web build)" },
+    "16686": { "label": "Jaeger traces" }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": ["rust-lang.rust-analyzer", "dbaeumer.vscode-eslint", "esbenp.prettier-vscode"]
+    }
+  }
+}

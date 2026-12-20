@@ -1,0 +1,7 @@
+# macOS: link with Apple's compiler driver by full path. A `cc` earlier on PATH (the owner's project launcher in
+# ~/.local/bin) otherwise gets called as the linker and the build fails with "build-script-build ... never executed".
+[target.x86_64-apple-darwin]
+linker = "/usr/bin/cc"
+
+[target.aarch64-apple-darwin]
+linker = "/usr/bin/cc"

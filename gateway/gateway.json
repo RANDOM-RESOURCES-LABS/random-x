@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "network": {
+    "mode": "allowlist",
+    "allow": [
+      "registry.npmjs.org",
+      "registry.yarnpkg.com",
+      "pypi.org",
+      "files.pythonhosted.org",
+      "crates.io",
+      "index.crates.io",
+      "static.crates.io",
+      "static.rust-lang.org",
+      "proxy.golang.org",
+      "sum.golang.org",
+      "github.com",
+      "api.github.com",
+      "codeload.github.com",
+      "objects.githubusercontent.com",
+      "raw.githubusercontent.com",
+      "rubygems.org",
+      "repo.maven.apache.org",
+      "dl.google.com"
+    ],
+    "deny": []
+  },
+  "subagentNetwork": "deny",
+  "filesystem": {
+    "denyRead": [
+      "~/.ssh",
+      "~/.aws",
+      "~/.gnupg",
+      "~/.config/gh",
+      "~/.netrc",
+      "~/.docker/config.json",
+      "~/.kube",
+      "~/Library/Keychains",
+      "~/.config/gcloud",
+      "~/.azure"
+    ],
+    "extraWritable": [
+      "~/.npm",
+      "~/.cache",
+      "~/.cargo/registry",
+      "~/.cargo/git",
+      "~/Library/Caches",
+      "~/.pnpm-store",
+      "~/.local/share/pnpm",
+      "~/go/pkg"
+    ]
+  },
+  "exec": {
+    "sandbox": "os",
+    "timeoutSecs": 120,
+    "maxOutputBytes": 65536,
+    "containerImage": "random-x-sandbox:latest"
+  },
+  "projects": {}
+}

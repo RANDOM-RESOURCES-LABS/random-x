@@ -1,0 +1,122 @@
+# Daily: is there a newer OpenCode than the one we tested? If so, test our setup on it (macOS, Windows, Linux).
+# Passes -> a pull request that moves the tested version (with the release notes).
+# Fails  -> an issue saying which checks broke, so we fix our setup (or report it upstream) before machines update.
+# Also opens an issue when an upstream issue we track (upstream.json) is closed, so its workaround can come out.
+name: upstream
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Test this OpenCode version instead of the latest release"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: upstream
+  cancel-in-progress: false
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      latest: ${{ steps.up.outputs.latest }}
+      newer: ${{ steps.up.outputs.newer }}
+      handled: ${{ steps.seen.outputs.handled }}
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Newest OpenCode release
+        id: up
+        run: |
+          args=(--json-file up.json)
+          [ -n "${{ inputs.version }}" ] && args+=(--version "${{ inputs.version }}")
+          node tools/eg-opencode.mjs upstream "${args[@]}"
+      - name: Already proposed or reported?
+        id: seen
+        run: |
+          v="${{ steps.up.outputs.latest }}"
+          handled=false
+          git ls-remote --exit-code --heads origin "upgrade/opencode-$v" >/dev/null 2>&1 && handled=true
+          n=$(gh issue list --state open --search "in:title \"OpenCode $v fails our checks\"" --json number --jq length)
+          [ "$n" != "0" ] && handled=true
+          echo "handled=$handled" >> "$GITHUB_OUTPUT"
+      - name: Tracked upstream issues that closed
+        if: steps.up.outputs.closed != '0'
+        run: |
+          jq -c '.closed[]' up.json | while read -r it; do
+            num=$(jq -r .number <<<"$it"); title="Upstream fixed OpenCode #$num: remove our workaround"
+            n=$(gh issue list --state all --search "in:title \"$title\"" --json number --jq length)
+            [ "$n" != "0" ] && continue
+            body=$(jq -r '"[\(.title)](\(.url)) closed \(.closed_at[0:10]).\n\nOur workaround: \(.workaround)\n\nCheck the fix ships in the tested OpenCode version, remove the workaround, then delete the entry from upstream.json."' <<<"$it")
+            gh issue create --title "$title" --body "$body"
+          done
+
+  test:
+    needs: detect
+    if: needs.detect.outputs.newer == 'true' && needs.detect.outputs.handled != 'true'
+    uses: ./.github/workflows/test.yml
+    with:
+      opencode_version: ${{ needs.detect.outputs.latest }}
+    secrets: inherit
+
+  app-smoke:
+    needs: detect
+    if: needs.detect.outputs.newer == 'true' && needs.detect.outputs.handled != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm --prefix app ci --no-audit --no-fund
+      - run: npm --prefix app test && npm --prefix app run build && node tools/release-check.mjs
+
+  propose:
+    needs: [detect, test, app-smoke]
+    if: always() && needs.detect.outputs.newer == 'true' && needs.detect.outputs.handled != 'true'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      V: ${{ needs.detect.outputs.latest }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Pull request (checks passed)
+        if: needs.test.result == 'success'
+        run: |
+          node tools/eg-opencode.mjs upstream --version "$V" --notes-file pr-body.md
+          printf '\n\nTest run: %s\n' "$RUN_URL" >> pr-body.md
+          node tools/eg-opencode.mjs bump "$V"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "upgrade/opencode-$V"
+          git add OPENCODE_VERSION
+          git commit -m "OpenCode $V: tested on macOS, Windows and Linux"
+          git push origin "upgrade/opencode-$V"
+          gh pr create --title "OpenCode $V" --body-file pr-body.md --base main --head "upgrade/opencode-$V"
+      - name: Issue (checks failed)
+        if: needs.test.result != 'success'
+        run: |
+          gh issue create --title "OpenCode $V fails our checks" --body "The daily upstream check installed our setup on OpenCode $V and some checks failed: $RUN_URL
+
+          Open the run, read the failing job's summary table, then fix the setup (config, agents, plugins) on a branch, or report the problem upstream and add it to upstream.json. Machines keep working on the tested version $(cat OPENCODE_VERSION) meanwhile (the OpenCode desktop app may update itself: hold that update until this is closed)."

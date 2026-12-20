@@ -1,0 +1,554 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "opencode/deepseek-v4.1-flash-free",
+  "providers": {
+    "local": {
+      "name": "Local model server (OpenAI-compatible)",
+      "package": "aisdk:@ai-sdk/openai-compatible",
+      "settings": {
+        "apiKey": "{file:~/.config/opencode/local-model.key}",
+        "baseURL": "@@LOCAL_URL@@"
+      }
+    },
+    "gateway": {
+      "name": "Self-hosted model gateway (OpenAI-compatible)",
+      "package": "aisdk:@ai-sdk/openai-compatible",
+      "settings": {
+        "apiKey": "{file:~/.config/opencode/gateway.key}",
+        "baseURL": "@@CLOUD_URL@@"
+      }
+    },
+    "deepseek": {
+      "name": "DeepSeek (paid from your balance)",
+      "settings": {
+        "apiKey": "{file:~/.config/opencode/deepseek.key}"
+      },
+      "models": {
+        "deepseek-v4-pro": {
+          "name": "DeepSeek V4 Pro (paid)"
+        },
+        "deepseek-flash": {
+          "name": "DeepSeek Flash (paid, cheaper)"
+        }
+      }
+    },
+    "opencode": {
+      "models": {
+        "deepseek-v4.1-flash-free": {
+          "name": "OC model: DeepSeek V4.1 Flash (free, not stored, reads images)",
+          "limit": {
+            "context": 200000,
+            "input": 168000,
+            "output": 32000
+          }
+        },
+        "big-pickle": {
+          "disabled": true
+        },
+        "flint-40b-free": {
+          "disabled": true
+        },
+        "hy4-flash-free": {
+          "disabled": true
+        },
+        "iceman-free": {
+          "disabled": true
+        },
+        "mimo-v2.6-flash-free": {
+          "disabled": true
+        },
+        "nemotron-3.5-lightning-free": {
+          "disabled": true
+        },
+        "nemotron-3.5-super-vl-free": {
+          "disabled": true
+        },
+        "seaglass-alpha-free": {
+          "disabled": true
+        },
+        "subq-savant-1.4-free": {
+          "disabled": true
+        },
+        "tidepool-alpha-free": {
+          "disabled": true
+        },
+        "jev-1.13-free": {
+          "disabled": true
+        }
+      }
+    }
+  },
+  "policies": [
+    {
+      "action": "provider.use",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "provider.use",
+      "resource": "gateway",
+      "effect": "allow"
+    },
+    {
+      "action": "provider.use",
+      "resource": "deepseek",
+      "effect": "allow"
+    },
+    {
+      "action": "provider.use",
+      "resource": "local",
+      "effect": "allow"
+    },
+    {
+      "action": "provider.use",
+      "resource": "opencode",
+      "effect": "allow"
+    }
+  ],
+  "permissions": [
+    {
+      "action": "github_*",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "ls*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "pwd",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "cat *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "grep *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "git status*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "git diff*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "git log*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "rg *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "head *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "tail *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "wc *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "which *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "file *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "stat *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "tree*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "du -sh*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "git show*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "git branch",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "git branch -a*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "git branch --show-current",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "git rev-parse*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "git remote -v",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "git ls-files*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "git blame*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "git push*",
+      "effect": "ask"
+    },
+    {
+      "action": "webfetch",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "external_directory",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "external_directory",
+      "resource": "@@HOME@@/.claude/rules/*",
+      "effect": "allow"
+    }
+  ],
+  "instructions": [
+    "~/.config/opencode/EG_AGENTS.md"
+  ],
+  "skills": [
+    "~/.config/opencode/skills"
+  ],
+  "agents": {
+    "build": {
+      "description": "Build: edits and runs commands, asks before risky ones; sends screens to designer and asks reviewer before calling work done"
+    },
+    "plan": {
+      "request": {
+        "body": {
+          "temperature": 0.2
+        }
+      },
+      "description": "Plan: read-only; reads STATUS and BUILD_PLAN, designs and writes plans with nothing left to guess, lists the owner's decisions with recommendations",
+      "permissions": [
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "*",
+          "effect": "ask"
+        },
+        {
+          "action": "shell",
+          "resource": "ls*",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "pwd",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "cat *",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "grep *",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "rg *",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "git status*",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "git diff*",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "git log*",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "git show*",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "head *",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "tail *",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "wc *",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "which *",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "git branch*",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "git rev-parse*",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "git ls-files*",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "git blame*",
+          "effect": "allow"
+        }
+      ]
+    },
+    "title": {
+      "model": "opencode/deepseek-v4.1-flash-free"
+    }
+  },
+  "mcp": {
+    "servers": {
+      "context7": {
+        "type": "remote",
+        "url": "https://mcp.context7.com/mcp",
+        "disabled": false
+      },
+      "github": {
+        "type": "remote",
+        "url": "https://api.githubcopilot.com/mcp/",
+        "headers": {
+          "Authorization": "Bearer {env:GITHUB_PAT}"
+        },
+        "oauth": false,
+        "disabled": true
+      },
+      "notion": {
+        "type": "remote",
+        "url": "https://mcp.notion.com/mcp",
+        "disabled": true
+      },
+      "slack": {
+        "type": "remote",
+        "url": "https://mcp.slack.com/mcp",
+        "disabled": true
+      },
+      "linear": {
+        "type": "remote",
+        "url": "https://mcp.linear.app/mcp",
+        "disabled": true
+      },
+      "figma": {
+        "type": "remote",
+        "url": "https://mcp.figma.com/mcp",
+        "disabled": true
+      },
+      "canva": {
+        "type": "remote",
+        "url": "https://mcp.canva.com/mcp",
+        "disabled": true
+      },
+      "supabase": {
+        "type": "remote",
+        "url": "https://mcp.supabase.com/mcp",
+        "disabled": true
+      },
+      "stripe": {
+        "type": "remote",
+        "url": "https://mcp.stripe.com",
+        "disabled": true
+      },
+      "firecrawl": {
+        "type": "remote",
+        "url": "https://mcp.firecrawl.dev/mcp",
+        "disabled": true
+      },
+      "exa": {
+        "type": "remote",
+        "url": "https://mcp.exa.ai/mcp",
+        "disabled": true
+      },
+      "sentry": {
+        "type": "remote",
+        "url": "https://mcp.sentry.dev/mcp",
+        "disabled": true
+      },
+      "vercel": {
+        "type": "remote",
+        "url": "https://mcp.vercel.com",
+        "disabled": true
+      },
+      "cloudflare": {
+        "type": "remote",
+        "url": "https://mcp.cloudflare.com/mcp",
+        "disabled": true
+      },
+      "playwright": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "@playwright/mcp@latest"
+        ],
+        "disabled": true,
+        "timeout": {
+          "startup": 120000
+        }
+      },
+      "chrome-devtools": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "chrome-devtools-mcp@latest"
+        ],
+        "disabled": true,
+        "timeout": {
+          "startup": 120000
+        }
+      },
+      "canva-dev": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "@canva/cli@latest",
+          "mcp"
+        ],
+        "disabled": true,
+        "timeout": {
+          "startup": 120000
+        }
+      },
+      "sequential-thinking": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "@modelcontextprotocol/server-sequential-thinking"
+        ],
+        "disabled": true,
+        "timeout": {
+          "startup": 120000
+        }
+      },
+      "docker": {
+        "type": "local",
+        "command": [
+          "uvx",
+          "mcp-server-docker"
+        ],
+        "disabled": true
+      },
+      "filesystem": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "@modelcontextprotocol/server-filesystem",
+          "@@HOME@@"
+        ],
+        "disabled": true
+      },
+      "fetch": {
+        "type": "local",
+        "command": [
+          "uvx",
+          "mcp-server-fetch"
+        ],
+        "disabled": true
+      },
+      "shell": {
+        "type": "local",
+        "command": [
+          "python3",
+          "-m",
+          "mcp_server_shell"
+        ],
+        "disabled": true
+      },
+      "git": {
+        "type": "local",
+        "command": [
+          "uvx",
+          "mcp-server-git"
+        ],
+        "disabled": true
+      }
+    }
+  }
+}

@@ -1,0 +1,77 @@
+# Proves the setup installs and loads on a clean machine. On pushes and pull requests: Linux and Windows.
+# When the upstream check calls it (a new OpenCode release) or it is started by hand: macOS too.
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      opencode_version:
+        description: "OpenCode version to test (empty = the tested version in OPENCODE_VERSION)"
+        required: false
+        type: string
+  workflow_call:
+    inputs:
+      opencode_version:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    name: secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Run gitleaks secret scan
+        run: |
+          ver="8.24.2"
+          curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${ver}/gitleaks_${ver}_linux_x64.tar.gz" | tar -xz -C /tmp gitleaks
+          /tmp/gitleaks detect --source . --no-banner --redact
+
+  setup:
+    name: install and check (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON((github.event_name == 'push' || github.event_name == 'pull_request') && '["ubuntu-latest","windows-latest"]' || '["ubuntu-latest","windows-latest","macos-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Pick the OpenCode version
+        id: ver
+        run: |
+          v="${{ inputs.opencode_version }}"
+          [ -n "$v" ] || v="$(cat OPENCODE_VERSION)"
+          echo "v=${v#v}" >> "$GITHUB_OUTPUT"
+      - name: Match the tested version (new release only)
+        if: steps.ver.outputs.v != ''
+        run: |
+          if [ "${{ steps.ver.outputs.v }}" != "$(cat OPENCODE_VERSION)" ]; then
+            node tools/eg-opencode.mjs bump "${{ steps.ver.outputs.v }}"
+          fi
+      - name: Install the OpenCode CLI
+        run: npm install -g "@opencode/cli@${{ steps.ver.outputs.v }}" --no-audit --no-fund
+      - name: Model auto-detection tests (stand-in proxy)
+        run: node --test tools/models.test.mjs tools/cli-owner.test.mjs
+      - name: Install the setup and run the checks
+        run: >-
+          node tools/eg-opencode.mjs install --no-pull --no-browsers
+          --proxy-url http://127.0.0.1:14000/v1 --local-url http://127.0.0.1:18080/v1
+      - name: Live model call (free OpenCode model; reported, does not block)
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        run: node tools/eg-opencode.mjs check --live
